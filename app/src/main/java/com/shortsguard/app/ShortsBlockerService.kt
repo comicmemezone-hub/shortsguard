@@ -36,7 +36,8 @@ class ShortsBlockerService : AccessibilityService() {
         private const val PKG_INSTAGRAM = "com.instagram.android"
         private val FACEBOOK_PACKAGES = setOf(
             "com.facebook.katana",
-            "com.facebook.lite"
+            "com.facebook.lite",
+            "com.facebook.wakizashi"
         )
         private val CHROME_PACKAGES = setOf(
             "com.android.chrome",
@@ -161,13 +162,25 @@ class ShortsBlockerService : AccessibilityService() {
      */
     private fun handleInstagramEvent(event: AccessibilityEvent) {
         val className = event.className?.toString() ?: ""
+        val eventText = event.text.joinToString(" ")
+        val eventDesc = event.contentDescription?.toString() ?: ""
 
         if (className.contains("ClipsViewerActivity", ignoreCase = true) ||
             className.contains("ReelsViewerActivity", ignoreCase = true) ||
-            className.contains("ClipsWatchWhileActivity", ignoreCase = true)
+            className.contains("ClipsWatchWhileActivity", ignoreCase = true) ||
+            className.contains("Clips", ignoreCase = true)
         ) {
             triggerBlockAction("Instagram Reels")
             return
+        }
+
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            if (eventText.contains("Reels", ignoreCase = true) ||
+                eventDesc.contains("Reels", ignoreCase = true)
+            ) {
+                triggerBlockAction("Instagram Reels")
+                return
+            }
         }
 
         val rootNode = rootInActiveWindow ?: return
@@ -188,15 +201,16 @@ class ShortsBlockerService : AccessibilityService() {
         if (viewId.contains("clips_viewer", ignoreCase = true) ||
             viewId.contains("clips_video_container", ignoreCase = true) ||
             viewId.contains("clips_media_component", ignoreCase = true) ||
-            viewId.contains("reel_viewer", ignoreCase = true)
+            viewId.contains("reel_viewer", ignoreCase = true) ||
+            viewId.contains("reel_video_container", ignoreCase = true)
         ) {
             return true
         }
 
-        if ((desc.equals("Reels", ignoreCase = true) || text.equals("Reels", ignoreCase = true)) &&
-            (node.isSelected || node.isFocused)
-        ) {
-            return true
+        if (desc.equals("Reels", ignoreCase = true) || text.equals("Reels", ignoreCase = true)) {
+            if (node.isSelected || node.isFocused || node.isClickable) {
+                return true
+            }
         }
 
         val childCount = node.childCount
@@ -214,16 +228,34 @@ class ShortsBlockerService : AccessibilityService() {
      */
     private fun handleFacebookEvent(event: AccessibilityEvent) {
         val className = event.className?.toString() ?: ""
+        val eventText = event.text.joinToString(" ")
+        val eventDesc = event.contentDescription?.toString() ?: ""
 
+        // 1. Direct class name checks
         if (className.contains("FbShortsViewerActivity", ignoreCase = true) ||
             className.contains("FbShortsUnifiedViewerActivity", ignoreCase = true) ||
             className.contains("FbShortsActivity", ignoreCase = true) ||
-            className.contains("ReelsMediaViewerActivity", ignoreCase = true)
+            className.contains("ReelsMediaViewerActivity", ignoreCase = true) ||
+            className.contains("FbShorts", ignoreCase = true) ||
+            className.contains("FbReels", ignoreCase = true)
         ) {
             triggerBlockAction("Facebook Reels")
             return
         }
 
+        // 2. Direct event text on window transition
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            if (eventText.contains("Reels", ignoreCase = true) ||
+                eventDesc.contains("Reels", ignoreCase = true) ||
+                eventText.contains("Reel by", ignoreCase = true) ||
+                eventDesc.contains("Reel by", ignoreCase = true)
+            ) {
+                triggerBlockAction("Facebook Reels")
+                return
+            }
+        }
+
+        // 3. Deep screen inspection for reel elements
         val rootNode = rootInActiveWindow ?: return
         try {
             if (isFacebookReelsActive(rootNode)) {
@@ -238,19 +270,50 @@ class ShortsBlockerService : AccessibilityService() {
         val viewId = node.viewIdResourceName ?: ""
         val desc = node.contentDescription?.toString() ?: ""
         val text = node.text?.toString() ?: ""
+        val className = node.className?.toString() ?: ""
 
+        // 1. Resource IDs unique to Facebook Reels & Shorts
         if (viewId.contains("fb_shorts", ignoreCase = true) ||
             viewId.contains("fb_reels", ignoreCase = true) ||
-            viewId.contains("reel_video_view", ignoreCase = true)
+            viewId.contains("reel_video", ignoreCase = true) ||
+            viewId.contains("reels_viewer", ignoreCase = true) ||
+            viewId.contains("shorts_viewer", ignoreCase = true) ||
+            viewId.contains("reel_container", ignoreCase = true) ||
+            viewId.contains("unified_player", ignoreCase = true)
         ) {
             return true
         }
 
-        if ((desc.contains("Watch Reels", ignoreCase = true) || text.contains("Watch Reels", ignoreCase = true) ||
-                    desc.equals("Reels", ignoreCase = true) || text.equals("Reels", ignoreCase = true)) &&
-            (node.isSelected || node.isFocused)
+        // 2. Class names inside the Facebook Reel hierarchy
+        if (className.contains("FbShorts", ignoreCase = true) ||
+            className.contains("ReelsViewer", ignoreCase = true)
         ) {
             return true
+        }
+
+        // 3. UI elements and buttons unique to Facebook Reels
+        if (desc.contains("Remix this reel", ignoreCase = true) ||
+            desc.contains("Remix reel", ignoreCase = true) ||
+            desc.contains("Share reel", ignoreCase = true) ||
+            desc.contains("Reel by", ignoreCase = true) ||
+            text.contains("Reel by", ignoreCase = true) ||
+            desc.contains("Watch more reels", ignoreCase = true) ||
+            text.contains("Watch more reels", ignoreCase = true) ||
+            desc.equals("Play reel", ignoreCase = true) ||
+            text.equals("Play reel", ignoreCase = true)
+        ) {
+            return true
+        }
+
+        // 4. If on the Reels tab / header
+        if (desc.equals("Reels", ignoreCase = true) ||
+            text.equals("Reels", ignoreCase = true) ||
+            desc.equals("Watch Reels", ignoreCase = true) ||
+            text.equals("Watch Reels", ignoreCase = true)
+        ) {
+            if (node.isSelected || node.isFocused || node.isClickable) {
+                return true
+            }
         }
 
         val childCount = node.childCount
