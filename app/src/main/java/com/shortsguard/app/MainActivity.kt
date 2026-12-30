@@ -4,8 +4,10 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.CountDownTimer
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import android.view.accessibility.AccessibilityManager
@@ -32,6 +34,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updateServiceStatus()
+        updateHealthChecklist()
         updateStats()
         checkLockdownState()
     }
@@ -43,8 +46,32 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         binding.btnEnableService.setOnClickListener {
-            val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+
+        binding.btnFixAccessibility.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+
+        binding.btnFixOverlay.setOnClickListener {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
             startActivity(intent)
+        }
+
+        binding.btnFixBattery.setOnClickListener {
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+            Toast.makeText(
+                this,
+                "Tap Battery -> Set to Unrestricted / No restrictions",
+                Toast.LENGTH_LONG
+            ).show()
         }
 
         binding.switchHideShortsButton.setOnCheckedChangeListener { _, isChecked ->
@@ -57,7 +84,7 @@ class MainActivity : AppCompatActivity() {
             if (isChecked && !Settings.canDrawOverlays(this)) {
                 val intent = Intent(
                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    android.net.Uri.parse("package:$packageName")
+                    Uri.parse("package:$packageName")
                 )
                 startActivity(intent)
             }
@@ -108,6 +135,15 @@ class MainActivity : AppCompatActivity() {
             BlockPreferences.setWhatsappBlockEnabled(this, isChecked)
         }
 
+        binding.switchOtherApps.setOnCheckedChangeListener { _, isChecked ->
+            if (BlockPreferences.isLockdownActive(this)) {
+                binding.switchOtherApps.isChecked = true
+                showLockdownToast()
+                return@setOnCheckedChangeListener
+            }
+            BlockPreferences.setOtherAppsBlockEnabled(this, isChecked)
+        }
+
         binding.btnStartLockdown.setOnClickListener {
             handleStartLockdownClick()
         }
@@ -149,7 +185,6 @@ class MainActivity : AppCompatActivity() {
                     set(Calendar.SECOND, 0)
                 }
 
-                // If picked time is earlier today, assume it's for tomorrow
                 if (targetCal.timeInMillis <= System.currentTimeMillis()) {
                     targetCal.add(Calendar.DAY_OF_YEAR, 1)
                 }
@@ -170,8 +205,8 @@ class MainActivity : AppCompatActivity() {
             .setTitle("🔒 Start Unbreakable Lockdown?")
             .setMessage(
                 "Once activated, ALL Shorts, Reels, and Statuses are STRICTLY BLOCKED until:\n\n" +
-                "👉 $formattedDeadline\n\n" +
-                "⚠️ This lockdown is UNBREAKABLE. You will not be able to turn off blocking or watch any short-form content until the deadline completes."
+                    "👉 $formattedDeadline\n\n" +
+                    "⚠️ This lockdown is UNBREAKABLE. You will not be able to turn off blocking or disable ShortsGuard until the deadline completes."
             )
             .setPositiveButton("Lock Down Now") { _, _ ->
                 BlockPreferences.setCustomDeadline(this, targetDeadlineMs)
@@ -186,14 +221,12 @@ class MainActivity : AppCompatActivity() {
         countdownTimer?.cancel()
 
         if (BlockPreferences.isLockdownActive(this)) {
-            // Lockdown is actively running
             binding.layoutLockdownInactive.visibility = View.GONE
             binding.layoutLockdownActive.visibility = View.VISIBLE
 
             val deadlineMs = BlockPreferences.getLockdownDeadlineMs(this)
             binding.tvLockdownDeadlineInfo.text = "Deadline: ${BlockPreferences.formatDeadlineDateTime(deadlineMs)}"
 
-            // Lock all switches ON and prevent user from disabling them
             binding.switchHideShortsButton.apply {
                 isChecked = true
                 isEnabled = false
@@ -218,6 +251,10 @@ class MainActivity : AppCompatActivity() {
                 isChecked = true
                 isEnabled = false
             }
+            binding.switchOtherApps.apply {
+                isChecked = true
+                isEnabled = false
+            }
 
             val remaining = BlockPreferences.getRemainingLockdownMillis(this)
             binding.tvLockdownCountdown.text = BlockPreferences.formatRemainingTime(remaining)
@@ -236,19 +273,17 @@ class MainActivity : AppCompatActivity() {
                     checkLockdownState()
                 }
             }.start()
-
         } else {
-            // No active lockdown
             binding.layoutLockdownInactive.visibility = View.VISIBLE
             binding.layoutLockdownActive.visibility = View.GONE
 
-            // Re-enable toggles
             binding.switchHideShortsButton.isEnabled = true
             binding.switchYoutube.isEnabled = true
             binding.switchInstagram.isEnabled = true
             binding.switchFacebook.isEnabled = true
             binding.switchChrome.isEnabled = true
             binding.switchWhatsapp.isEnabled = true
+            binding.switchOtherApps.isEnabled = true
 
             loadSwitchStates()
         }
@@ -265,11 +300,41 @@ class MainActivity : AppCompatActivity() {
         binding.switchFacebook.isChecked = BlockPreferences.isFacebookBlockEnabled(this)
         binding.switchChrome.isChecked = BlockPreferences.isChromeBlockEnabled(this)
         binding.switchWhatsapp.isChecked = BlockPreferences.isWhatsappBlockEnabled(this)
+        binding.switchOtherApps.isChecked = BlockPreferences.isOtherAppsBlockEnabled(this)
     }
 
     private fun updateStats() {
         val count = BlockPreferences.getTodayBlockedCount(this)
         binding.tvBlockedCount.text = count.toString()
+    }
+
+    private fun updateHealthChecklist() {
+        val accOk = isAccessibilityServiceEnabled(this, ShortsBlockerService::class.java) ||
+            ShortsBlockerService.isServiceRunning
+        val overlayOk = Settings.canDrawOverlays(this)
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val batteryOk = pm?.isIgnoringBatteryOptimizations(packageName) == true
+
+        binding.tvCheckAccessibility.text = if (accOk) {
+            "✅ 1. Accessibility Blocker Active"
+        } else {
+            "❌ 1. Accessibility Blocker (Required)"
+        }
+        binding.btnFixAccessibility.visibility = if (accOk) View.GONE else View.VISIBLE
+
+        binding.tvCheckOverlay.text = if (overlayOk) {
+            "✅ 2. Shield Overlay Active"
+        } else {
+            "❌ 2. Shield Overlay (Appear on Top)"
+        }
+        binding.btnFixOverlay.visibility = if (overlayOk) View.GONE else View.VISIBLE
+
+        binding.tvCheckBattery.text = if (batteryOk) {
+            "✅ 3. Battery Unrestricted"
+        } else {
+            "⚠️ 3. Battery Saver (Set Unrestricted)"
+        }
+        binding.btnFixBattery.visibility = if (batteryOk) View.GONE else View.VISIBLE
     }
 
     private fun updateServiceStatus() {
@@ -280,7 +345,7 @@ class MainActivity : AppCompatActivity() {
                 ContextCompat.getColor(this, R.color.accent_green)
             )
             binding.tvStatusText.text = getString(R.string.service_status_active)
-            binding.tvStatusDescription.text = "ShortsGuard is actively monitoring and protecting your focus."
+            binding.tvStatusDescription.text = "ShortsGuard is actively blocking YouTube, Instagram, Facebook, Browsers & WhatsApp."
             binding.btnEnableService.text = "Service Settings"
         } else {
             binding.statusIndicator.setBackgroundColor(

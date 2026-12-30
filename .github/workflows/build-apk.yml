@@ -1,4 +1,4 @@
-name: Build ShortsGuard APK
+name: Build ShortsGuard Release APK
 
 on:
   push:
@@ -27,36 +27,60 @@ jobs:
         with:
           gradle-version: 8.5
 
+      - name: Generate Release Signing Keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore app/release.keystore \
+            -alias shortsguard \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass ShortsGuard2026! \
+            -keypass ShortsGuard2026! \
+            -dname "CN=ShortsGuard App, OU=OpenSource, O=ShortsGuard, L=Local, S=Local, C=IN"
+
       - name: Generate Gradle Wrapper
         run: gradle wrapper
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
+      - name: Build Signed Release APK
+        run: ./gradlew assembleRelease --stacktrace
 
-      - name: Prepare APK File
-        run: cp app/build/outputs/apk/debug/app-debug.apk ShortsGuard.apk
+      - name: Package APK and Zip
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk ShortsGuard.apk
+          zip -j ShortsGuard-APK.zip ShortsGuard.apk
 
-      - name: Upload APK Artifact
+      - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ShortsGuard-Debug-APK
-          path: ShortsGuard.apk
+          name: ShortsGuard-Release-APK
+          path: |
+            ShortsGuard.apk
+            ShortsGuard-APK.zip
 
-      - name: Create Permanent Download Release
+      - name: Publish Release v2.0.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: ShortsGuard v1.0.0
+          tag_name: v2.0.0
+          name: ShortsGuard v2.0.0 (Signed Release)
           body: |
-            ## 🛡️ ShortsGuard v1.0.0
-            Download **ShortsGuard.apk** directly below and install on your phone!
-            
-            ### Features:
-            - 🚫 Completely blocks YouTube Shorts
-            - 🛡️ Visually masks & hides the bottom Shorts button
-            - ⏱️ Unbreakable focus countdown deadline mode
-            - 🌐 Blocks Chrome reels & WhatsApp status
-          files: ShortsGuard.apk
+            ## 🛡️ ShortsGuard v2.0.0 (Signed Release Build)
+            Built as a genuine minified, signed **Release APK** (`debuggable = false`).
+
+            ### Download Options:
+            - **Direct Install on Phone:** Tap **`ShortsGuard.apk`** below
+            - **For Google Drive / Sharing:** Download **`ShortsGuard-APK.zip`** (prevents Google Drive from flagging raw `.apk` binaries)
+
+            ### What's New in v2.0.0:
+            - 🛡️ **Full-Screen Block Shield Overlay:** Instantly covers the screen when a Short/Reel opens so you never see a frame of it
+            - 📺 **Upgraded YouTube, Instagram & Facebook Detection:** Fixes false triggers and catches embedded Litho/Feed Reels (including Facebook Reels & Instagram Reels)
+            - 🌐 **All Mobile Browsers:** Now blocks Shorts/Reels in Chrome, Samsung Internet, Mi Browser, Brave, Edge, Firefox, Opera & DuckDuckGo
+            - 🎵 **TikTok & Snapchat Spotlight Toggle:** Block all short-form video apps across your phone
+            - 🔒 **Anti-Tamper Lockdown Guard:** Prevents disabling ShortsGuard while your Focus Deadline is active
+            - ✅ **3-Step Health Checklist:** Accessibility, Overlay, and Battery Unrestricted status right on the home screen
+          files: |
+            ShortsGuard.apk
+            ShortsGuard-APK.zip

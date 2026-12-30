@@ -16,6 +16,7 @@ object BlockPreferences {
     private const val KEY_BLOCK_FACEBOOK = "block_facebook"
     private const val KEY_BLOCK_CHROME = "block_chrome"
     private const val KEY_BLOCK_WHATSAPP = "block_whatsapp"
+    private const val KEY_BLOCK_OTHER_APPS = "block_other_apps"
 
     private const val KEY_LOCKDOWN_DEADLINE_MS = "lockdown_deadline_ms"
 
@@ -29,16 +30,7 @@ object BlockPreferences {
     // --- Strict Lockdown Mode ---
 
     fun startLockdown(context: Context, durationMillis: Long) {
-        val targetDeadline = System.currentTimeMillis() + durationMillis
-        getPrefs(context).edit()
-            .putLong(KEY_LOCKDOWN_DEADLINE_MS, targetDeadline)
-            .putBoolean(KEY_HIDE_SHORTS_BUTTON, true)
-            .putBoolean(KEY_BLOCK_YOUTUBE, true)
-            .putBoolean(KEY_BLOCK_INSTAGRAM, true)
-            .putBoolean(KEY_BLOCK_FACEBOOK, true)
-            .putBoolean(KEY_BLOCK_CHROME, true)
-            .putBoolean(KEY_BLOCK_WHATSAPP, true)
-            .apply()
+        setCustomDeadline(context, System.currentTimeMillis() + durationMillis)
     }
 
     fun setCustomDeadline(context: Context, targetDeadlineMs: Long) {
@@ -50,6 +42,7 @@ object BlockPreferences {
             .putBoolean(KEY_BLOCK_FACEBOOK, true)
             .putBoolean(KEY_BLOCK_CHROME, true)
             .putBoolean(KEY_BLOCK_WHATSAPP, true)
+            .putBoolean(KEY_BLOCK_OTHER_APPS, true)
             .apply()
     }
 
@@ -152,6 +145,16 @@ object BlockPreferences {
     fun setWhatsappBlockEnabled(context: Context, enabled: Boolean) {
         if (isLockdownActive(context)) return
         getPrefs(context).edit().putBoolean(KEY_BLOCK_WHATSAPP, enabled).apply()
+    }
+
+    fun isOtherAppsBlockEnabled(context: Context): Boolean {
+        if (isLockdownActive(context)) return true
+        return getPrefs(context).getBoolean(KEY_BLOCK_OTHER_APPS, true)
+    }
+
+    fun setOtherAppsBlockEnabled(context: Context, enabled: Boolean) {
+        if (isLockdownActive(context)) return
+        getPrefs(context).edit().putBoolean(KEY_BLOCK_OTHER_APPS, enabled).apply()
     }
 
     // --- Statistics ---

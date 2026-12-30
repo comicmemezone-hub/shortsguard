@@ -1,32 +1,34 @@
 <resources>
     <string name="app_name">ShortsGuard</string>
     <string name="accessibility_service_label">ShortsGuard Blocker</string>
-    <string name="accessibility_service_description">Monitors and automatically exits YouTube Shorts, Instagram Reels, Facebook Reels, and distracting feeds to protect your focus.</string>
+    <string name="accessibility_service_description">Monitors and automatically exits YouTube Shorts, Instagram Reels, Facebook Reels, browser shorts, WhatsApp Status, TikTok, and Snapchat Spotlight to keep your focus intact.</string>
 
     <string name="service_status_active">Shield Active (Running)</string>
     <string name="service_status_inactive">Shield Disabled (Tap to Enable)</string>
     <string name="enable_service_btn">Enable in Accessibility Settings</string>
 
     <string name="category_block_targets">Blocking Preferences</string>
-    <string name="hide_shorts_button_title">Visually Hide Shorts Button</string>
-    <string name="hide_shorts_button_desc">Places a protective screen mask over the Shorts button so it is covered and unclickable</string>
+    <string name="hide_shorts_button_title">Visually Mask Shorts Tab &amp; Shield Screen</string>
+    <string name="hide_shorts_button_desc">Covers the bottom Shorts tab and flashes a dark shield when any Reel or Short opens</string>
 
     <string name="block_youtube_title">Block YouTube Shorts</string>
-    <string name="block_youtube_desc">Auto-exits Shorts feed and reel player</string>
+    <string name="block_youtube_desc">Auto-exits Shorts feed, shelves, and vertical player</string>
 
     <string name="block_instagram_title">Block Instagram Reels</string>
-    <string name="block_instagram_desc">Auto-exits Reels tab and reel viewer</string>
+    <string name="block_instagram_desc">Blocks Reels tab, clips viewer, and reel links</string>
 
     <string name="block_facebook_title">Block Facebook Reels</string>
-    <string name="block_facebook_desc">Auto-exits Facebook Shorts and Reels feed</string>
+    <string name="block_facebook_desc">Blocks Facebook Reels viewer, Watch Reels &amp; FB Lite</string>
 
-    <string name="block_chrome_title">Block Chrome / Browser Shorts</string>
-    <string name="block_chrome_desc">Blocks youtube.com/shorts and reels in Chrome</string>
+    <string name="block_chrome_title">Block All Browsers Shorts &amp; Reels</string>
+    <string name="block_chrome_desc">Chrome, Samsung Internet, Mi Browser, Brave, Edge &amp; Firefox</string>
 
     <string name="block_whatsapp_title">Block WhatsApp Updates / Status</string>
-    <string name="block_whatsapp_desc">Auto-exits status and channels feeds</string>
+    <string name="block_whatsapp_desc">Auto-exits status viewer and Updates/Channels tab</string>
+
+    <string name="block_other_apps_title">Block TikTok &amp; Snapchat Spotlight</string>
+    <string name="block_other_apps_desc">Blocks TikTok app and Snapchat Spotlight short videos</string>
 
     <string name="block_alert_toast">🛡️ Shorts blocked by ShortsGuard!</string>
-    <string name="stats_title">Shorts Blocked</string>
-    <string name="stats_today">Blocked today: %1$d</string>
+    <string name="stats_title">Distractions Blocked</string>
 </resources>
