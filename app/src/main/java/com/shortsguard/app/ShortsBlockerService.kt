@@ -254,8 +254,9 @@ class ShortsBlockerService : AccessibilityService() {
             }
 
             if (BlockPreferences.isHideShortsButtonEnabled(this) && Settings.canDrawOverlays(this)) {
-                if (scan.bottomTabBounds != null) {
-                    applyTabMask(scan.bottomTabBounds)
+                val tabBounds = scan.bottomTabBounds
+                if (tabBounds != null) {
+                    applyTabMask(tabBounds)
                 } else {
                     removeTabMask()
                 }
